@@ -26,6 +26,8 @@ await page.waitForTimeout(1800);
 
 const r = await page.evaluate(async (extra) => {
   const q = (s) => [...document.querySelectorAll(s)];
+  // 测量前先暂停自动步进演示，避免异步检测期间切换状态
+  q('.stepper [data-step-play].is-playing').forEach((b) => b.click());
   const slides = q('.slide');
 
   // 先把 @font-face 声明的字体各加载一遍再看状态。浏览器只在有文字用到某套字体时才加载它：
@@ -273,7 +275,8 @@ const r = await page.evaluate(async (extra) => {
     const h = s2.querySelector('.t-title') || s2.querySelector('h1,h2');
     return h ? h.textContent.trim() : '(无标题)';
   });
-  const titlePlaceholder = ['', '标题', 'title', 'Title'].includes(document.title.trim());
+  const titleText = document.title.trim();
+  const titlePlaceholder = /^(标题([（(]|$)|title$)/i.test(titleText) || ['', 'XXX', 'TODO', 'TBD'].includes(titleText);
   const sampleSlides = slides.map((s2, i) => (s2.hasAttribute('data-sample') ? i + 1 : null)).filter(Boolean);
   return {
     missing: [...miss.values()], checked, accepted, brokenImages,
@@ -286,6 +289,69 @@ const r = await page.evaluate(async (extra) => {
     templateSample: !!document.querySelector('meta[name="deck-template"]'),
   };
 }, extra);
+
+// 切遍每个 .stepper 的所有 [data-step-trigger] 状态，补测原本处于 [hidden] 面板内的溢出与文字重叠
+const stepCount = await page.locator('.stepper').count();
+for (let si = 0; si < stepCount; si++) {
+  const stepper = page.locator('.stepper').nth(si);
+  const trCount = await stepper.locator('[data-step-trigger]').count();
+  if (trCount < 2) continue;
+  const initIdx = await stepper.evaluate((el) => {
+    const bs = [...el.querySelectorAll('[data-step-trigger]')];
+    return Math.max(0, bs.findIndex((b) => b.classList.contains('is-active')));
+  });
+  for (let ti = 0; ti < trCount; ti++) {
+    if (ti === initIdx) continue;
+    const btn = stepper.locator('[data-step-trigger]').nth(ti);
+    const stepId = (await btn.getAttribute('data-step-trigger')) || String(ti);
+    await btn.click();
+    await page.waitForTimeout(80);
+    const stepCheck = await stepper.evaluate((rootEl, sid) => {
+      const tag = (el) => (el.className || el.tagName) + ' | ' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 18);
+      const ov = [];
+      for (const el of rootEl.querySelectorAll('*')) {
+        if (!el.getClientRects().length) continue;
+        const cs = getComputedStyle(el);
+        const inlineOnly = [...el.children].every((c) => getComputedStyle(c).display === 'inline');
+        const padded = inlineOnly && (parseFloat(cs.paddingLeft) || parseFloat(cs.paddingRight));
+        let out = el.scrollWidth > el.clientWidth + 2 && cs.overflowX !== 'auto';
+        if (!out && padded && (el.textContent || '').trim()) {
+          const box = el.getBoundingClientRect(), k = box.width / el.offsetWidth || 1;
+          const rg = document.createRange(); rg.selectNodeContents(el);
+          const text = rg.getBoundingClientRect();
+          out = text.right > box.right - parseFloat(cs.paddingRight) * k + 2 || text.left < box.left + parseFloat(cs.paddingLeft) * k - 2;
+        }
+        if (out) ov.push(`${tag(el)} [step:${sid}]`);
+      }
+      const ol = [];
+      const leaves = [...rootEl.querySelectorAll('*')].filter((el) => {
+        if (el.children.length || !(el.textContent || '').trim() || !el.getClientRects().length) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 2 && rect.height > 2;
+      });
+      for (let i = 0; i < leaves.length; i++) {
+        for (let j = i + 1; j < leaves.length; j++) {
+          const A = leaves[i], B = leaves[j];
+          if (A.contains(B) || B.contains(A)) continue;
+          const a = A.getBoundingClientRect(), b = B.getBoundingClientRect();
+          const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (w > 4 && h > 4 && w * h > 0.25 * Math.min(a.width * a.height, b.width * b.height)) {
+            ol.push(`${A.className || A.tagName} × ${B.className || B.tagName} | ${(A.textContent || '').trim().slice(0, 10)} [step:${sid}]`);
+          }
+        }
+      }
+      return { ov, ol };
+    }, stepId);
+    for (const item of stepCheck.ov) if (!r.overflow.includes(item)) r.overflow.push(item);
+    for (const item of stepCheck.ol) if (!r.textOverlap.includes(item)) r.textOverlap.push(item);
+  }
+  await stepper.locator('[data-step-trigger]').nth(initIdx).click();
+  await page.waitForTimeout(40);
+}
+r.overflowN = r.overflow.length;
+r.overflow = r.overflow.slice(0, 8);
+r.textOverlap = [...new Set(r.textOverlap)].slice(0, 6);
 
 // 窄屏和宽屏下都不该出现横向滚动条：出现就说明页面没有按视口宽缩放。量完把视口恢复成 1680。
 const hScroll = [];

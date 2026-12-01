@@ -164,7 +164,7 @@ node "$SKILL_DIR/scripts/verify-deck.mjs" "$DECK/index.html"       # 字符级�
 
 1. **删。** 逐页问：这个元素承担信息吗？重复的结论、复述标题的小标题、没有数据的装饰、别处已经说过的口径——删掉。
 2. **磨。** 对齐（卡片左缘、标题、表格列，光学上看着不齐也要调）、分组（相关的靠紧，无关的拉开）、同一角色同一写法（徽标、口径行、单位）。
-3. **清。** 删掉调试输出、注释掉的废样式、临时的行内样式；deck 目录里只留 `index.html` 和 `fonts/`。
+3. **清。** 删掉调试输出、注释掉的废样式、临时的行内样式；deck 目录里只留 `index.html`、`fonts/` 和用到的 `images/`。
 
 向用户报告，让没看过过程的人能直接接手：
 
@@ -298,10 +298,10 @@ deck 是活文档，改数字、加页比从零做更常见。这时不走草案
 ### 折行
 
 - 短标签加 `nowrap`；专有名词、数字加单位用 `&nbsp;` 焊死（`GLM-5.3-Flash`、`2/4 → 3/4`、`50&nbsp;个`），不让它们被劈到两行。
-- 正文用 `word-break: keep-all`，好处是词不会被腰斩；代价是**只在标点和空格处折行**，一个没标点的长句放不下一行就直接溢出。所以分句要短：三列卡的正文一个分句不超过 18 个字。
+- 混排中文与英文/数字正文优先使用 `word-break: normal; line-break: strict;`（或短句配合 `keep-all`），避免英文词后半行突然整块掉行，同时用 `&nbsp;` / `white-space: nowrap` 护住专有名词、连字符词和数字单位。
 - 读数卡里的说明行，行尾甩出一个孤零零的"个"字很难看。焊死数字和单位只是必要条件，充分条件是每行不超过 18 个汉字，超了就主动 `<br>` 分行，别让它自己折。
 - 标题到三行还放不下，先改写标题；标题是留给读者的结论，不要靠降字号塞进去。
-- 代码窗和其它等宽文本只用 ASCII（外加 `·`、`→`、`←` 和制表符）：JetBrains Mono 的子集只收了这些，混进中文会回落。行宽也有限（19px 下每列 11.4px）：全宽窗不超过 150 列，两列布局里的半宽窗不超过 72 列。
+- 代码窗和其它等宽文本优先用 ASCII（外加 `·`、`→`、`←` 和制表符）：JetBrains Mono 子集主要收录这些字形（虽带 `--font-mono` 手写回落链，但纯 ASCII 对齐最整洁）。行宽有限（19px 下每列 11.4px）：全宽窗不超过 150 列，两列布局里的半宽窗不超过 72 列。
 
 ### 中文排版
 
@@ -390,7 +390,7 @@ VSCode Dark+ 的手写窗，不引高亮库：底色 `#1e1e1e` 加 mac 三圆点
 
 ### 类名契约
 
-**改内容、加页都不发明新的 CSS 类。** 用模板里已有的类（`card` / `subcard` / `inset` / `anno` / `t-*` / `badge` / `bar` / `stack` / `legend` / `chart-line` / `codewin` / `dtable` / `grid2`–`grid4` / `figframe` / `figcap` / `archsvg` / `flow-dash` / `stepper` / `step-bar` / `step-btn` / `step-node` / `token-strip` / `tok` / `code-line`）加 grid、flex 拼装；一次性的差异（列宽、沉底）写行内 style。新组件——比如一张汇总总账——也用这套类拼出来。
+**改内容、加页都不发明新的 CSS 类。** 用双模板共享的契约类（`card` / `subcard` / `inset` / `anno` / `t-*` / `badge` / `bar` / `stack` / `stackbar` / `stackseg` / `legend` / `chart-line` / `codewin` / `dtable` / `grid2`–`grid4` / `figframe` / `figcap` / `archsvg` / `flow-dash` / `stepper` / `step-bar` / `step-btn` / `play-btn` / `step-node` / `token-strip` / `tok` / `heatbar` / `heatfill` / `code-line`）加 grid、flex 拼装；一次性的差异（列宽、沉底）写行内 style。新组件——比如一张汇总总账——也用这套类拼出来。
 
 这样做有两层好处：全 deck 的风格自动一致；也不会出现两个页面的新类互相覆盖、调了半天样式对撞的情况。同系列已有旧 deck 时，契约以旧 deck 的 `<style>` 为准。
 
@@ -423,7 +423,7 @@ curl -sL -o "$DECK/fonts/JetBrainsMono-Regular.ttf" "https://gh-proxy.com/https:
 | 中文里夹着印刷体的字 | 子集缺字。重跑子集脚本；探针的 `missing` 会指出是哪个字、在哪。 |
 | 简表格子里的文字被撕成几列，链接浮空 | 格子是 flex 容器：内容先包一层 `<div>`。 |
 | 读数卡说明行行尾甩出一个孤字 | 数字和单位 `&nbsp;` 焊死；每行不超过 18 个字，超了主动 `<br>`。 |
-| 文案不折行，冲出卡片 | `keep-all` 只在标点和空格处折行：把分句写短，或加标点。 |
+| 文案不折行，冲出卡片 | 检查长连续英文/数字，或把分句写短并确认 `word-break:normal; line-break:strict;`。 |
 | 截图是空页 | 滚入动画没点亮。用 `shot-deck.mjs`，它会先给每页加 `.on`。 |
 | 两列表最后一行的行线错位 | 去边框的规则按三列写死了。模板用 `data-cols`；旧 deck 给倒数第二行右格手补 `border-bottom`。 |
 | 改了一个数字，别的页还是旧的 | 回写前 grep 全 deck 的字面量和状态词（待做 / 待部署 / 待立项），索引页同一批改。 |
@@ -447,7 +447,7 @@ curl -sL -o "$DECK/fonts/JetBrainsMono-Regular.ttf" "https://gh-proxy.com/https:
 - [ ] 数字全 deck 一致、每处标口径；估算值已标注；待复核 / 被推翻的数字带状态标注
 - [ ] 没有占位符（TODO / TBD / 待填），模板示例页和示例数字已全部替换
 - [ ] 改完文案跑过子集刷新（脚本自检无缺字，或已逐个处置）
-- [ ] 探针通过：`missing=[]`、`overflowN=0`、`small=[]`、`errs=[]`、`pagenosOk=true`、`hiddenSlides=[]`、`hScroll=[]`、`reducedMotion=true`、字体三件齐全
+- [ ] 探针通过：`missing=[]`、`brokenImages=[]`、`overflowN=0`、`small=[]`、`errs=[]`、`pagenosOk=true`、`hiddenSlides=[]`、`hScroll=[]`、`reducedMotion=true`、字体三件齐全
 - [ ] dtable 非表头格子的内容都包了一层 `<div>`
 - [ ] 账目页和索引页用均质卡阵而不是 dtable 段落列，链接只出现在票号行
 - [ ] 卡阵各卡的链接行 / 处置行沉底对齐

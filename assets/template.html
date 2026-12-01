@@ -74,7 +74,8 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
   font-size:var(--fs-body);
   line-height:1.6;
   color:var(--ink);
-  word-break:keep-all;
+  word-break:normal;
+  line-break:strict;
 }
 .slide + .slide { border-top:2px dashed var(--ink-50); }
 /* 页码是手写的 "N / M"：插页、删页之后全 deck 一起改，并核对页内的"第 N 页"引用。
@@ -175,6 +176,22 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
 .legend { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px 28px; margin-top:22px; }
 .legend > div { display:flex; align-items:center; gap:14px; }
 .legend i.sw { width:32px; height:24px; border:1.5px solid var(--ink); border-radius:4px 6px 5px 7px; flex:none; }
+
+.stackbar {
+  display:flex;
+  height:42px;
+  border:2px solid var(--ink);
+  border-radius:8px;
+  overflow:hidden;
+  box-shadow:3px 3px 0 var(--ink);
+}
+.stackseg {
+  flex:var(--v, 1) 1 0%;
+  min-width:0;
+  width:calc(var(--v, 100) / var(--max, 100) * 100%);
+  display:flex; align-items:center; justify-content:center;
+  font-size:var(--fs-label); white-space:nowrap; padding:0 12px;
+}
 
 /* ---- 链路：请求经过的节点和连线。实线 = 主流程，虚线 = 次要或异步；箭头上的标签说明关系 ---- */
 .flow { display:flex; align-items:stretch; }
@@ -281,7 +298,8 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
 .archsvg .edge.alt { stroke:var(--alt); }
 .archsvg .flow-dash { stroke-dasharray:10 8; animation:hdd-dash 1.2s linear infinite; }
 .archsvg .is-dim { opacity:0.26; }
-.archsvg .is-hit { opacity:1; filter:drop-shadow(2px 2px 0 var(--ink-50)); }
+.archsvg .is-hit { opacity:1; }
+.archsvg [data-step-node].is-hit rect { stroke:var(--accent); stroke-width:3.4; }
 @keyframes hdd-dash { to { stroke-dashoffset:-36; } }
 
 /* ---- 交互步进演示与实例热力条（.stepper / .token-strip） ---- */
@@ -300,6 +318,8 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
 .step-btn:hover { background:var(--paper-3); }
 .step-btn.is-active { background:var(--ink); color:var(--paper); box-shadow:none; transform:translate(2px, 2px); }
 .step-btn.accent.is-active { background:var(--accent); border-color:var(--accent); color:var(--paper-2); }
+.step-btn.play-btn { border-color:var(--alt); color:var(--alt); margin-left:auto; }
+.step-btn.play-btn.is-playing { background:var(--alt); color:var(--paper); }
 .step-btn:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .step-node { transition:opacity .25s ease, border-color .25s ease, transform .25s ease; }
 .step-node.is-dim { opacity:0.38; }
@@ -308,6 +328,14 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
 .tok {
   display:flex; flex-direction:column; align-items:center; gap:4px;
   padding:10px 14px; min-width:74px;
+  border:1.5px solid var(--ink); border-radius:8px 10px 8px 9px;
+  background:rgba(181,72,42, calc(.06 + var(--heat, 0) * .48));
+}
+.tok.is-dead { border-style:dashed; border-color:var(--ink-50); background:var(--paper-3); opacity:0.8; }
+.tok .tok-txt { font-size:var(--fs-body); line-height:1.2; color:var(--ink); }
+.tok .tok-sub { font-family:var(--font-hand); font-size:var(--fs-micro); line-height:1.25; color:var(--muted); text-align:center; }
+.heatbar { width:100%; height:10px; border-radius:5px; background:var(--paper-3); border:1px solid var(--ink-50); overflow:hidden; margin-top:4px; }
+.heatfill { height:100%; width:calc(var(--heat, 0) * 100%); background:var(--accent); border-radius:4px; }
   border:1.5px solid var(--ink); border-radius:8px 10px 8px 9px;
   background:rgba(181,72,42, calc(.06 + var(--heat, 0) * .48));
   transition:transform .2s ease, box-shadow .2s ease, opacity .2s ease;
@@ -813,13 +841,19 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
     document.querySelectorAll('.slide').forEach(function (s) { s.classList.add('on'); });
   }
 
-  // 步进讲解控制器：给 .stepper 内带 [data-step-trigger="<id>"] 的按钮绑定 [data-step-target] 显隐与高亮
+  // 步进讲解控制器：给 .stepper 内带 [data-step-trigger="<id>"] 的按钮绑定 [data-step-node] 与 [data-step-panel] 显隐与高亮
+  var rmQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduceMotion = rmQuery ? rmQuery.matches : false;
   document.querySelectorAll('.stepper').forEach(function (root) {
     var triggers = root.querySelectorAll('[data-step-trigger]');
     if (!triggers.length) return;
     var nodes = root.querySelectorAll('[data-step-node]');
     var panels = root.querySelectorAll('[data-step-panel]');
+    var playBtn = root.querySelector('[data-step-play]');
     var timer = null;
+    var playing = !reduceMotion && root.hasAttribute('data-autoplay');
+    var delay = parseInt(root.getAttribute('data-autoplay') || '3200', 10);
+    var inView = !('IntersectionObserver' in window);
     function activate(stepId) {
       triggers.forEach(function (b) {
         var on = b.getAttribute('data-step-trigger') === stepId;
@@ -839,24 +873,69 @@ a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); out
       panels.forEach(function (p) {
         p.hidden = p.getAttribute('data-step-panel') !== stepId;
       });
+      fit();
+    }
+    function stepNext() {
+      var ids = Array.prototype.map.call(triggers, function (b) { return b.getAttribute('data-step-trigger'); });
+      var cur = root.querySelector('[data-step-trigger].is-active');
+      var idx = cur ? ids.indexOf(cur.getAttribute('data-step-trigger')) : -1;
+      activate(ids[(idx + 1) % ids.length]);
+    }
+    function syncPlayUI() {
+      if (!playBtn) return;
+      playBtn.classList.toggle('is-playing', playing);
+      playBtn.textContent = playing ? '暂停演示' : '自动演示';
+    }
+    function stopAuto() {
+      playing = false;
+      if (timer) { clearInterval(timer); timer = null; }
+      syncPlayUI();
+    }
+    function startAuto(userOptIn) {
+      if (reduceMotion && !userOptIn) return;
+      if (timer) clearInterval(timer);
+      playing = true;
+      if (inView || userOptIn) timer = setInterval(stepNext, delay);
+      syncPlayUI();
+    }
+    if ('IntersectionObserver' in window && root.hasAttribute('data-autoplay')) {
+      var vis = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          inView = e.isIntersecting;
+          if (!playing) return;
+          if (inView && !timer) timer = setInterval(stepNext, delay);
+          else if (!inView && timer) { clearInterval(timer); timer = null; }
+        });
+      }, { threshold: 0.15 });
+      vis.observe(root);
+    }
+    if (rmQuery && rmQuery.addEventListener) {
+      rmQuery.addEventListener('change', function (e) {
+        reduceMotion = e.matches;
+        if (reduceMotion) stopAuto();
+      });
     }
     triggers.forEach(function (b) {
       b.addEventListener('click', function () {
-        if (timer) { clearInterval(timer); timer = null; }
+        stopAuto();
         activate(b.getAttribute('data-step-trigger'));
       });
     });
     var nextBtn = root.querySelector('[data-step-next]');
     if (nextBtn) {
       nextBtn.addEventListener('click', function () {
-        var ids = Array.prototype.map.call(triggers, function (b) { return b.getAttribute('data-step-trigger'); });
-        var cur = root.querySelector('[data-step-trigger].is-active');
-        var idx = cur ? ids.indexOf(cur.getAttribute('data-step-trigger')) : -1;
-        activate(ids[(idx + 1) % ids.length]);
+        stopAuto();
+        stepNext();
+      });
+    }
+    if (playBtn) {
+      playBtn.addEventListener('click', function () {
+        if (playing) stopAuto(); else startAuto(true);
       });
     }
     var first = triggers[0].getAttribute('data-step-trigger');
     if (first) activate(first);
+    if (playing) startAuto(false); else syncPlayUI();
   });
 })();
 </script>
