@@ -37,7 +37,14 @@ const { browser, page } = await openPage({ width: 1920, height: 1200 });
 await page.goto(url);
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(1500);
-await page.evaluate(() => document.querySelectorAll('.slide').forEach((s) => s.classList.add('on')));
+await page.evaluate(() => {
+  document.querySelectorAll('.slide').forEach((s) => s.classList.add('on'));
+  document.querySelectorAll('.stepper [data-step-play].is-playing').forEach((b) => b.click());
+  document.querySelectorAll('.stepper').forEach((st) => {
+    const first = st.querySelector('[data-step-trigger]');
+    if (first && !first.classList.contains('is-active')) first.click();
+  });
+});
 await page.waitForTimeout(600);
 const handles = await page.$$('.slide');
 if (!handles.length) {
