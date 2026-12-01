@@ -280,9 +280,9 @@ const r = await page.evaluate(async (extra) => {
   const sampleSlides = slides.map((s2, i) => (s2.hasAttribute('data-sample') ? i + 1 : null)).filter(Boolean);
   return {
     missing: [...miss.values()], checked, accepted, brokenImages,
-    undefinedClasses, textOverlap: [...new Set(textOverlap)].slice(0, 6), internalWords: [...new Set(internalWords)].slice(0, 6),
+    undefinedClasses, textOverlap: [...new Set(textOverlap)], internalWords: [...new Set(internalWords)].slice(0, 6),
     layouts, layoutRun, cardGap: cardGap.slice(0, 6), titles, titlePlaceholder, sampleSlides,
-    overflowN: overflow.length, overflow: overflow.slice(0, 8),
+    overflowN: overflow.length, overflow: [...new Set(overflow)],
     fonts, fontErrors, slides: slides.length, pagenos, small: small.slice(0, 8), heights, designHeights,
     hiddenSlides, reducedMotion, placeholders, emptyLinks, staleRefs, dupIds, deadAnchors, strayColors,
     cjkSpacing: [...spacing.keys()], longText: [...longText].slice(0, 8),
@@ -350,9 +350,9 @@ for (let si = 0; si < stepCount; si++) {
   await stepper.locator('[data-step-trigger]').nth(initIdx).click();
   await page.waitForTimeout(40);
 }
+r.overflow = [...new Set(r.overflow)];
 r.overflowN = r.overflow.length;
-r.overflow = r.overflow.slice(0, 8);
-r.textOverlap = [...new Set(r.textOverlap)].slice(0, 6);
+r.textOverlap = [...new Set(r.textOverlap)];
 
 // 窄屏和宽屏下都不该出现横向滚动条：出现就说明页面没有按视口宽缩放。量完把视口恢复成 1680。
 const hScroll = [];
