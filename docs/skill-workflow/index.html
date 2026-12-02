@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="data-as-of" content="2026-12-02">
+<title>把 skill 变成可复用的 workflow · DeepAnalyze 特性汇报</title>
+<!-- ?v= 由 scripts/refresh_cjk_subset.py 自动同步，不要手改 -->
+<link rel="stylesheet" href="fonts/fonts.css?v=4e8d1d8a">
+<style>
+/* ============================================================
+   hand-drawn-deck 第一性原理推演骨架（模式 B · 图主文辅版）
+   每页均由流程图 / 泳道时间线 / 对比图表 / 交互动画主讲，
+   文字仅保留结论标题、关键节点解释与硬口径注脚。
+   ============================================================ */
+:root {
+  --ink:#2b2418;
+  --paper:#f4ecd8;
+  --paper-2:#faf4e6;
+  --paper-3:#ece2c9;
+  --ink-35:rgba(43,36,24,.35);
+  --ink-50:rgba(43,36,24,.5);
+  --muted:#6a5f4b;
+  --accent:#b5482a;
+  --alt:#3d5a80;
+  --good:#35693f;
+  --warn:#8a5a0b;
+  --bad:#a8322a;
+  --hachure:repeating-linear-gradient(45deg,transparent 0 7px,rgba(43,36,24,.09) 7px 8.5px);
+  --hachure-alt:repeating-linear-gradient(45deg,transparent 0 7px,rgba(61,90,128,.28) 7px 8.5px);
+  --hachure-accent:repeating-linear-gradient(45deg,transparent 0 7px,rgba(181,72,42,.18) 7px 8.5px);
+  --fs-stat:72px;
+  --fs-readout:60px;
+  --fs-title:52px;
+  --fs-body:27px;
+  --fs-h3:25px;
+  --fs-mono-md:22px;
+  --fs-label:20px;
+  --fs-micro:20px;
+  --fs-mono:19px;
+  --font-hand:'Excalifont','Xiaolai',cursive;
+  --font-mono:'JetBrains Mono','Excalifont','Xiaolai',ui-monospace,monospace;
+}
+* { box-sizing:border-box; }
+html, body { margin:0; }
+[hidden] { display:none !important; }
+body {
+  background:
+    radial-gradient(1200px 620px at 12% 8%, rgba(43,36,24,.035), transparent 70%),
+    radial-gradient(1000px 700px at 88% 92%, rgba(43,36,24,.03), transparent 70%),
+    var(--paper);
+}
+h1, h2, h3, p { margin:0; font-weight:400; }
+a { color:var(--accent); text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:4px; }
+::selection { background:var(--ink); color:var(--paper); }
+a:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--accent); outline-offset:4px; border-radius:4px; }
+
+.stage { width:1920px; transform-origin:top left; }
+.deck { width:1920px; }
+.slide {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:24px;
+  width:1920px;
+  padding:58px 80px 80px;
+  font-family:var(--font-hand);
+  font-size:var(--fs-body);
+  line-height:1.55;
+  color:var(--ink);
+  word-break:normal;
+  line-break:strict;
+}
+.slide + .slide { border-top:2px dashed var(--ink-50); }
+.pageno { position:absolute; right:80px; bottom:26px; font-size:var(--fs-label); color:var(--muted); }
+
+.t-title { font-size:var(--fs-title); line-height:1.28; }
+.t-h3    { font-size:var(--fs-h3); line-height:1.38; }
+.t-body  { font-size:var(--fs-body); line-height:1.55; }
+.t-label { font-size:var(--fs-label); line-height:1.4; color:var(--muted); }
+.t-micro { font-size:var(--fs-micro); line-height:1.45; color:var(--muted); }
+.t-readout { font-size:var(--fs-readout); line-height:1.15; }
+.t-stat    { font-size:var(--fs-stat); line-height:1.1; }
+.t-mono-md { font-family:var(--font-mono); font-size:var(--fs-mono-md); line-height:1.5; }
+.t-body, .t-micro { text-wrap:pretty; }
+.t-stat, .t-readout { font-variant-numeric:tabular-nums; }
+
+.card {
+  padding:24px 28px;
+  border:2px solid var(--ink);
+  border-radius:8px 12px 9px 11px / 11px 8px 12px 9px;
+  background:var(--hachure), var(--paper-2);
+  box-shadow:4px 4px 0 var(--ink);
+}
+.subcard {
+  padding:20px 24px;
+  border:1.5px solid var(--ink);
+  border-radius:11px 8px 12px 9px / 9px 12px 8px 11px;
+  background:var(--paper-2);
+  box-shadow:3px 3px 0 var(--ink);
+}
+.inset {
+  padding:14px 20px;
+  border:1.4px solid var(--ink-50);
+  border-radius:8px 10px 8px 10px / 10px 8px 10px 8px;
+  background:var(--paper-3);
+}
+.anno {
+  padding:14px 22px;
+  border-left:5px solid var(--accent);
+  border-radius:0 9px 9px 0;
+  background:rgba(181,72,42,.08);
+}
+
+.badge {
+  display:inline-flex;
+  align-items:center;
+  padding:1px 14px;
+  border:1.5px solid var(--ink);
+  border-radius:9px 7px 10px 8px / 8px 10px 7px 9px;
+  background:var(--paper-2);
+  font-size:var(--fs-label);
+  line-height:1.5;
+  white-space:nowrap;
+}
+.badge.solid { background:var(--ink); color:var(--paper); }
+.badge.good  { border-color:var(--good); color:var(--good); }
+.badge.warn  { border-color:var(--warn); color:var(--warn); }
+.badge.bad   { border-color:var(--bad);  color:var(--bad); }
+
+.grid2, .grid3, .grid4 { display:grid; gap:22px; }
+.grid2 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+.grid3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.grid4 { grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; }
+
+.bar {
+  height:22px;
+  width:calc(var(--v) / var(--max) * 100%);
+  border:1.5px solid var(--ink);
+  border-radius:5px 7px 4px 6px;
+  background:var(--accent);
+  transition:width .45s ease;
+}
+.bar.base { border-color:var(--alt); border-radius:6px 4px 7px 5px; background:var(--hachure-alt), var(--paper); }
+
+.stackbar {
+  display:flex;
+  height:42px;
+  border:2px solid var(--ink);
+  border-radius:8px;
+  overflow:hidden;
+  box-shadow:3px 3px 0 var(--ink);
+}
+.stackseg {
+  display:flex; align-items:center; justify-content:center;
+  font-size:var(--fs-label); white-space:nowrap; padding:0 12px;
+}
+
+.flow { display:flex; align-items:stretch; }
+.flow > .node {
+  flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px;
+  padding:16px 14px; text-align:center;
+  border:1.5px solid var(--ink); border-radius:11px 8px 12px 9px / 9px 12px 8px 11px;
+  background:var(--paper-2); box-shadow:3px 3px 0 var(--ink);
+}
+.flow > .node > .t-micro { margin:0; }
+.flow > .link { position:relative; flex:0 0 110px; align-self:center; height:60px; }
+.flow > .link::before { content:''; position:absolute; left:6px; right:16px; top:38px; border-top:2.5px solid var(--ink); }
+.flow > .link::after {
+  content:''; position:absolute; right:8px; top:38px; width:12px; height:12px;
+  border-top:2.5px solid var(--ink); border-right:2.5px solid var(--ink);
+  transform:translateY(-50%) rotate(45deg);
+}
+.flow > .link.dashed::before { border-top:none; height:3px; top:calc(38px - 1.5px); background:repeating-linear-gradient(90deg, var(--ink) 0 10px, transparent 10px 18px); }
+.flow > .link > span { position:absolute; left:0; right:0; top:0; text-align:center; font-size:var(--fs-label); line-height:1.3; color:var(--muted); white-space:nowrap; }
+
+.codewin {
+  border-radius:10px 8px 10px 9px / 9px 10px 8px 10px;
+  background:#1e1e1e;
+  box-shadow:4px 4px 0 var(--ink);
+  overflow:hidden;
+}
+.codewin .dots { display:flex; gap:8px; padding:12px 16px 8px; }
+.codewin .dot { width:12px; height:12px; border-radius:50%; }
+.dot.r{background:#f25f58} .dot.y{background:#f8bd4f} .dot.g{background:#52c75a}
+.codewin pre {
+  margin:0; padding:8px 22px 20px;
+  font-family:var(--font-mono); font-size:var(--fs-mono); line-height:1.52; color:#d4d4d4;
+  white-space:pre;
+}
+.kw{color:#569cd6} .cls{color:#4ec9b0} .fn{color:#dcdcaa}
+.num{color:#b5cea8} .cm{color:#6a9955}
+.code-line { display:inline-block; min-width:100%; padding:1px 6px; margin:0 -6px; border-radius:4px; }
+.code-line.is-hi { background:rgba(181,72,42,.28); box-shadow:inset 4px 0 0 #e0704c; }
+
+.figframe {
+  display:flex; flex-direction:column; gap:10px; padding:16px;
+  border:2px solid var(--ink); border-radius:10px 8px 11px 9px;
+  background:var(--paper-2); box-shadow:4px 4px 0 var(--ink);
+}
+.figframe img { display:block; width:100%; height:auto; max-height:470px; object-fit:contain; border-radius:6px; }
+.figframe.blend img { mix-blend-mode:multiply; }
+.figcap { font-size:var(--fs-label); line-height:1.4; color:var(--muted); margin:0; }
+
+.archsvg { width:100%; overflow:hidden; }
+.archsvg svg { display:block; width:100%; height:auto; }
+.archsvg text { font-family:var(--font-hand); fill:var(--ink); }
+.archsvg text.mono { font-family:var(--font-mono); }
+.archsvg text.muted { fill:var(--muted); }
+.archsvg text.accent { fill:var(--accent); }
+.archsvg text.alt { fill:var(--alt); }
+.archsvg text.good { fill:var(--good); }
+.archsvg text.bad { fill:var(--bad); }
+.archsvg .nbox { fill:var(--paper-2); stroke:var(--ink); stroke-width:2.2; transition:opacity .3s ease, filter .3s ease, stroke .3s ease; }
+.archsvg .nbox.soft { fill:var(--paper-3); stroke-dasharray:8 6; }
+.archsvg .nbox.hi { fill:rgba(181,72,42,.12); stroke:var(--accent); stroke-width:2.6; }
+.archsvg .nbox.alt { fill:rgba(61,90,128,.12); stroke:var(--alt); stroke-width:2.6; }
+.archsvg .nbox.good { fill:rgba(53,105,63,.12); stroke:var(--good); stroke-width:2.6; }
+.archsvg .nbox.bad { fill:rgba(168,50,42,.12); stroke:var(--bad); stroke-width:2.6; }
+.archsvg .edge { fill:none; stroke:var(--ink); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; transition:opacity .3s ease; }
+.archsvg .edge.accent { stroke:var(--accent); }
+.archsvg .edge.alt { stroke:var(--alt); }
+.archsvg .edge.good { stroke:var(--good); }
+.archsvg .edge.bad { stroke:var(--bad); }
+.archsvg .flow-dash { stroke-dasharray:10 8; animation:hdd-dash 1.4s linear infinite; }
+.archsvg [data-step-node].is-dim { opacity:0.22; }
+.archsvg [data-step-node].is-hit rect { stroke:var(--accent); stroke-width:3.4; }
+@keyframes hdd-dash { to { stroke-dashoffset:-36; } }
+
+.stepper { display:flex; flex-direction:column; gap:18px; }
+.step-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.step-btn {
+  padding:8px 16px; border:1.5px solid var(--ink); border-radius:9px 7px 9px 8px;
+  background:var(--paper-2); color:var(--ink); font-family:var(--font-hand);
+  font-size:var(--fs-label); line-height:1.35; cursor:pointer;
+  transition:transform .12s ease, background .2s ease, color .2s ease;
+}
+.step-btn:hover { transform:translateY(-1px); background:var(--paper-3); }
+.step-btn.is-active { background:var(--ink); color:var(--paper); }
+.step-btn.accent.is-active { background:var(--accent); border-color:var(--accent); color:var(--paper); }
+.step-btn.play-btn { border-color:var(--alt); color:var(--alt); margin-left:auto; }
+.step-btn.play-btn.is-playing { background:var(--alt); color:var(--paper); }
+.step-btn:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.step-node { transition:opacity .25s ease, transform .25s ease, border-color .25s ease; }
+.step-node.is-dim { opacity:0.32; }
+.step-node.is-hit { border-color:var(--accent); box-shadow:4px 4px 0 var(--accent); transform:translateY(-2px); }
+
+.token-strip { display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; }
+.tok {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:10px 12px; min-width:86px;
+  border:1.5px solid var(--ink); border-radius:8px 10px 8px 9px;
+  background:rgba(181,72,42, calc(.06 + var(--heat, 0) * .5));
+}
+.tok.is-dead { border-style:dashed; border-color:var(--bad); background:rgba(168,50,42,.08); }
+.tok .tok-txt { font-size:var(--fs-body); line-height:1.25; color:var(--ink); }
+.tok .tok-sub { font-family:var(--font-hand); font-size:var(--fs-micro); line-height:1.25; color:var(--muted); text-align:center; }
+.heatbar { width:100%; height:10px; border-radius:5px; background:var(--paper-3); border:1px solid var(--ink-50); overflow:hidden; margin-top:4px; }
+.heatfill { height:100%; width:calc(var(--heat, 0) * 100%); background:var(--accent); border-radius:4px; }
+
+.rv { opacity:0; transform:translateY(14px); transition:opacity .5s ease, transform .5s ease; }
+.slide.on .rv { opacity:1; transform:none; }
+@media (prefers-reduced-motion: reduce) {
+  .rv { opacity:1; transform:none; transition:none; }
+  .archsvg .flow-dash { animation:none; }
+  .step-node, .step-btn, .archsvg .nbox, .archsvg .edge, .bar { transition:none; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+<div class="deck" id="deck">
+
+<!-- ========== 1 · 目标与核心问题 ========== -->
+<section class="slide" id="goal">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+      <span class="badge solid">1–2 / 9 · 目标与核心问题</span>
+      <span class="t-label">推演主线：目标 → 事实×约束 → 取舍 → 实现 → 验证 → 差距 → 突破</span>
+      <span class="badge warn" style="margin-left:auto">数据截至 2026-12-02</span>
+    </div>
+    <h1 class="t-title">一、目标与核心问题：skill 是给人读的方法论，<br>机器要复用，缺一段「可执行工件」</h1>
+  </header>
+
+  <div class="stepper card rv" id="goal-stepper" data-autoplay="3600">
+    <div class="step-bar">
+      <span class="t-label">点选或自动切换：</span>
+      <button type="button" class="step-btn accent is-active" data-step-trigger="gap">1. 现状：方法论读得懂，跑不起来</button>
+      <button type="button" class="step-btn accent" data-step-trigger="target">2. 目标：一句话变成可复用工件</button>
+      <button type="button" class="step-btn" data-step-next>切下一帧 →</button>
+      <button type="button" class="step-btn play-btn" data-step-play>暂停演示</button>
+    </div>
+
+    <div class="grid2" style="grid-template-columns:1.65fr 1fr;align-items:stretch">
+      <div class="archsvg subcard">
+        <svg viewBox="0 0 1020 360" role="img" aria-label="skill 到 workflow 的缺口与目标链路对比">
+          <defs>
+            <marker id="g-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#2b2418"/></marker>
+            <marker id="g-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#a8322a"/></marker>
+            <marker id="g-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#35693f"/></marker>
+          </defs>
+          <g data-step-node="gap target">
+            <rect class="nbox" x="16" y="130" width="190" height="104" rx="10"/>
+            <text x="111" y="172" font-size="22" text-anchor="middle">SKILL.md</text>
+            <text class="muted" x="111" y="206" font-size="21" text-anchor="middle">给人读的方法论</text>
+          </g>
+          <g data-step-node="gap">
+            <rect class="nbox bad" x="286" y="30" width="430" height="110" rx="12"/>
+            <text class="bad" x="501" y="72" font-size="22" text-anchor="middle">每次都要模型现读现编</text>
+            <text class="muted" x="501" y="108" font-size="21" text-anchor="middle">无参数契约 · 无交付清单 · 拓扑不可审查</text>
+          </g>
+          <g data-step-node="gap">
+            <rect class="nbox" x="796" y="36" width="208" height="98" rx="10"/>
+            <text class="bad" x="900" y="78" font-size="22" text-anchor="middle">跑法不可复现</text>
+            <text class="muted" x="900" y="112" font-size="21" text-anchor="middle">换个会话就重来</text>
+          </g>
+          <g data-step-node="target">
+            <rect class="nbox hi" x="286" y="212" width="200" height="112" rx="12"/>
+            <text class="accent" x="386" y="256" font-size="22" text-anchor="middle">提取 → 生成</text>
+            <text class="muted" x="386" y="292" font-size="21" text-anchor="middle">确定性 JS 脚本</text>
+          </g>
+          <g data-step-node="target">
+            <rect class="nbox hi" x="536" y="212" width="200" height="112" rx="12"/>
+            <text class="accent" x="636" y="256" font-size="22" text-anchor="middle">审查 → 保存</text>
+            <text class="muted" x="636" y="292" font-size="21" text-anchor="middle">用户确认后落库</text>
+          </g>
+          <g data-step-node="target">
+            <rect class="nbox good" x="786" y="212" width="218" height="112" rx="12"/>
+            <text class="good" x="895" y="256" font-size="22" text-anchor="middle">fromSkill 复用</text>
+            <text class="muted" x="895" y="292" font-size="21" text-anchor="middle">按技能名直接执行</text>
+          </g>
+          <path data-step-node="gap" class="edge bad flow-dash" d="M 206 158 L 282 96" marker-end="url(#g-bad)"/>
+          <path data-step-node="gap" class="edge bad flow-dash" d="M 716 85 L 792 85" marker-end="url(#g-bad)"/>
+          <path data-step-node="target" class="edge accent flow-dash" d="M 206 208 L 282 258" marker-end="url(#g-arr)"/>
+          <path data-step-node="target" class="edge accent flow-dash" d="M 486 268 L 532 268" marker-end="url(#g-arr)"/>
+          <path data-step-node="target" class="edge good flow-dash" d="M 736 268 L 782 268" marker-end="url(#g-good)"/>
+        </svg>
+      </div>
+      <div class="subcard" style="display:flex;flex-direction:column;gap:14px">
+        <div data-step-panel="gap">
+          <span class="badge bad">核心矛盾</span>
+          <h3 class="t-h3" style="margin-top:10px">方法论 ≠ 可执行工件</h3>
+          <p class="t-body" style="margin-top:8px">正文只有步骤描述。参数怎么传、交付什么、先做什么后做什么，每次执行都要模型重新决定。</p>
+        </div>
+        <div data-step-panel="target" hidden>
+          <span class="badge good">目标 + 边界</span>
+          <h3 class="t-h3" style="margin-top:10px">说一句话，工件入库</h3>
+          <p class="t-body" style="margin-top:8px">「把 xxx skill 转成 workflow」→ 提取、生成、审查、保存，之后按名复用。Non-Goals：不做领域定制，不强制编排。</p>
+        </div>
+        <div class="inset" style="margin-top:auto">
+          <p class="t-micro">导航：<a href="#tension">第 2 页</a>事实与红线，<a href="#storage">第 3 页</a>取舍，第 4–6 页实现，<a href="#gaps">第 9 页</a>缺口。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">1 / 10</div>
+</section>
+
+<!-- ========== 2 · 客观事实 × 关键约束 ========== -->
+<section class="slide" id="tension">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">3–4 / 9 · 事实 × 约束</span></div>
+    <h2 class="t-title">二、客观事实 × 关键约束：<br>脚本引擎已经齐了，缺的只是「工件化」这一层</h2>
+  </header>
+  <div class="grid2" style="grid-template-columns:1.15fr 1fr;align-items:stretch">
+    <div class="subcard rv" style="display:flex;flex-direction:column;gap:14px">
+      <div class="t-label">客观事实：dynamic workflow 引擎已有的三件基建</div>
+      <div class="archsvg">
+        <svg viewBox="0 0 860 260" role="img" aria-label="脚本引擎已有基建示意">
+          <defs>
+            <marker id="t-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#2b2418"/></marker>
+          </defs>
+          <rect class="nbox alt" x="20" y="30" width="250" height="90" rx="10"/>
+          <text class="alt" x="145" y="68" font-size="22" text-anchor="middle">8 个编排原语</text>
+          <text class="muted" x="145" y="100" font-size="21" text-anchor="middle">agent · tool · parallel …</text>
+          <rect class="nbox alt" x="305" y="30" width="250" height="90" rx="10"/>
+          <text class="alt" x="430" y="68" font-size="22" text-anchor="middle">静态 DAG 提取</text>
+          <text class="muted" x="430" y="100" font-size="21" text-anchor="middle">acorn 校验 · 不执行</text>
+          <rect class="nbox alt" x="590" y="30" width="250" height="90" rx="10"/>
+          <text class="alt" x="715" y="68" font-size="22" text-anchor="middle">执行身份 + 缓存</text>
+          <text class="muted" x="715" y="100" font-size="21" text-anchor="middle">siteId · fingerprint</text>
+          <rect class="nbox soft" x="200" y="170" width="460" height="70" rx="10"/>
+          <text x="430" y="212" font-size="22" text-anchor="middle">缺：参数契约 · 交付清单 · 保存与取回</text>
+          <path class="edge flow-dash" d="M 145 120 L 320 168" marker-end="url(#t-arr)"/>
+          <path class="edge flow-dash" d="M 430 120 L 430 166" marker-end="url(#t-arr)"/>
+          <path class="edge flow-dash" d="M 715 120 L 540 168" marker-end="url(#t-arr)"/>
+        </svg>
+      </div>
+      <div class="inset">
+        <p class="t-micro">事实：引擎能跑确定性脚本、能静态出图、能断点续跑。这些不用重建，工件层直接复用。</p>
+      </div>
+    </div>
+    <div class="card rv" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+      <div class="t-label">关键约束（项目铁律，三条都不能破）</div>
+      <div class="inset"><h3 class="t-h3">约束 1 · 通用性优先</h3><p class="t-micro" style="margin-top:4px">核心系统不认领域词。换成医学文献、财务报表，机制照样成立。</p></div>
+      <div class="inset"><h3 class="t-h3">约束 2 · opt-in 零变化</h3><p class="t-micro" style="margin-top:4px">新字段一律可选。未声明的技能与调用，行为逐字不变。</p></div>
+      <div class="inset"><h3 class="t-h3">约束 3 · 先图后批</h3><p class="t-micro" style="margin-top:4px">让用户批准保存，就必须先给他看编排长什么样。审批门既有规矩。</p></div>
+    </div>
+  </div>
+  <div class="pageno">2 / 10</div>
+</section>
+
+<!-- ========== 3 · 方案推导与取舍 ========== -->
+<section class="slide" id="storage">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">5 / 9 · 方案推导与取舍</span></div>
+    <h2 class="t-title">三、方案推导与取舍：<br>工件跟着技能行走，保存必须过用户确认门</h2>
+  </header>
+  <div class="stepper card rv" id="storage-step" data-autoplay="3600">
+    <div class="step-bar">
+      <span class="t-label">点选候选路线：</span>
+      <button type="button" class="step-btn accent is-active" data-step-trigger="s1">1. 新建 workflow 表</button>
+      <button type="button" class="step-btn accent" data-step-trigger="s2">2. 只放技能包文件</button>
+      <button type="button" class="step-btn accent" data-step-trigger="s3">3. 胜出：技能行 + 包双形态</button>
+      <button type="button" class="step-btn" data-step-next>下一路线 →</button>
+      <button type="button" class="step-btn play-btn" data-step-play>暂停演示</button>
+    </div>
+    <div class="grid2" style="grid-template-columns:1.5fr 1fr;align-items:center">
+      <div class="archsvg subcard">
+        <svg viewBox="0 0 940 320" role="img" aria-label="工件存储候选路线对比">
+          <defs>
+            <marker id="s-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#a8322a"/></marker>
+            <marker id="s-good" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#35693f"/></marker>
+          </defs>
+          <g data-step-node="s1 s2 s3"><rect class="nbox" x="14" y="118" width="160" height="88" rx="10"/><text x="94" y="156" font-size="22" text-anchor="middle">生成的工件</text><text class="muted" x="94" y="188" font-size="21" text-anchor="middle">脚本 + 契约</text></g>
+          <g data-step-node="s1"><rect class="nbox bad" x="230" y="24" width="280" height="80" rx="9"/><text class="bad" x="370" y="58" font-size="22" text-anchor="middle">独立 workflow 表</text><text class="muted" x="370" y="90" font-size="21" text-anchor="middle">与技能生命周期脱钩</text></g>
+          <g data-step-node="s2"><rect class="nbox bad" x="230" y="128" width="280" height="80" rx="9"/><text class="bad" x="370" y="162" font-size="22" text-anchor="middle">只放技能包文件</text><text class="muted" x="370" y="194" font-size="21" text-anchor="middle">无包技能存不了</text></g>
+          <g data-step-node="s3"><rect class="nbox good" x="230" y="232" width="280" height="80" rx="9"/><text class="good" x="370" y="266" font-size="22" text-anchor="middle">技能行 JSONB 列</text><text class="muted" x="370" y="298" font-size="21" text-anchor="middle">包形态作分发补充</text></g>
+          <g data-step-node="s1 s2"><rect class="nbox bad" x="600" y="70" width="300" height="80" rx="10"/><text class="bad" x="750" y="104" font-size="22" text-anchor="middle">淘汰：复用要另查一层</text><text class="muted" x="750" y="136" font-size="21" text-anchor="middle">fromSkill 按名取回不成立</text></g>
+          <g data-step-node="s3"><rect class="nbox good" x="600" y="232" width="300" height="80" rx="10"/><text class="good" x="750" y="266" font-size="22" text-anchor="middle">fromSkill 按技能名直取</text><text class="muted" x="750" y="298" font-size="21" text-anchor="middle">保存过 ask_user 确认门</text></g>
+          <path data-step-node="s1" class="edge bad flow-dash" d="M 174 140 L 226 70" marker-end="url(#s-bad)"/>
+          <path data-step-node="s1" class="edge bad flow-dash" d="M 510 64 L 596 96" marker-end="url(#s-bad)"/>
+          <path data-step-node="s2" class="edge bad flow-dash" d="M 174 162 L 226 166" marker-end="url(#s-bad)"/>
+          <path data-step-node="s2" class="edge bad flow-dash" d="M 510 158 L 596 124" marker-end="url(#s-bad)"/>
+          <path data-step-node="s3" class="edge good flow-dash" d="M 174 186 L 226 262" marker-end="url(#s-good)"/>
+          <path data-step-node="s3" class="edge good flow-dash" d="M 510 272 L 596 272" marker-end="url(#s-good)"/>
+        </svg>
+      </div>
+      <div class="subcard">
+        <div data-step-panel="s1"><span class="badge bad">生命周期脱钩</span><h3 class="t-h3" style="margin-top:8px">新表：技能删了工件还在</h3><p class="t-body" style="margin-top:8px">复用要维护技能名到工件 id 的映射，多一层账。</p></div>
+        <div data-step-panel="s2" hidden><span class="badge bad">覆盖面缺口</span><h3 class="t-h3" style="margin-top:8px">纯文件：内置技能没有包</h3><p class="t-body" style="margin-top:8px">Agent 运行时沉淀的工件无处可放。</p></div>
+        <div data-step-panel="s3" hidden><span class="badge good">选定 + 新代价</span><h3 class="t-h3" style="margin-top:8px">跟技能走，确认门守住</h3><p class="t-body" style="margin-top:8px">新代价：builtin 技能重启会覆盖部分字段。实测 workflow_spec 不在覆盖清单，工件跨重启存活。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="anno rv">两种「存」分清：每次运行自动落 workflows 表，那是运行账本。点「确认保存」才写技能行的工件列，那才可复用。</div>
+  <div class="pageno">3 / 10</div>
+</section>
+
+<!-- ========== 4 · 实现 1/3 · DAG 压平 ========== -->
+<section class="slide" id="flatten">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">6 / 9 · 具体实现 1/3</span></div>
+    <h2 class="t-title">四、具体实现（1/3）画布压平：<br>代码级 DAG 压成用户流程，只认原语不认领域词</h2>
+  </header>
+  <div class="stepper card rv" id="flatten-step" data-autoplay="3800">
+    <div class="step-bar">
+      <span class="t-label">点选看压平规则：</span>
+      <button type="button" class="step-btn accent is-active" data-step-trigger="raw">原始 DAG</button>
+      <button type="button" class="step-btn accent" data-step-trigger="keep">业务节点上画布</button>
+      <button type="button" class="step-btn accent" data-step-trigger="fold">控制流折叠</button>
+      <button type="button" class="step-btn play-btn" data-step-play>暂停演示</button>
+    </div>
+    <div class="grid2" style="grid-template-columns:1.5fr 1fr;align-items:center">
+      <div class="archsvg subcard">
+        <svg viewBox="0 0 900 330" role="img" aria-label="DAG 压平成用户画布的规则演示">
+          <g data-step-node="raw keep">
+            <rect class="nbox hi" x="20" y="30" width="180" height="66" rx="9"/>
+            <text class="accent" x="110" y="70" font-size="21" text-anchor="middle">agent 派发点</text>
+          </g>
+          <g data-step-node="raw fold">
+            <rect class="nbox soft" x="20" y="130" width="180" height="66" rx="9"/>
+            <text class="muted" x="110" y="170" font-size="21" text-anchor="middle">if 守卫 / return</text>
+          </g>
+          <g data-step-node="raw fold">
+            <rect class="nbox soft" x="20" y="230" width="180" height="66" rx="9"/>
+            <text class="muted" x="110" y="270" font-size="21" text-anchor="middle">checkpoint 落盘</text>
+          </g>
+          <g data-step-node="raw keep">
+            <rect class="nbox hi" x="250" y="30" width="180" height="66" rx="9"/>
+            <text class="accent" x="340" y="70" font-size="21" text-anchor="middle">parallel 并发区</text>
+          </g>
+          <g data-step-node="keep">
+            <rect class="nbox good" x="560" y="24" width="300" height="80" rx="10"/>
+            <text class="good" x="710" y="58" font-size="22" text-anchor="middle">横向阶段列 + 箭头</text>
+            <text class="muted" x="710" y="90" font-size="21" text-anchor="middle">并行宽度运行期定 → 虚线卡</text>
+          </g>
+          <g data-step-node="fold">
+            <rect class="nbox" x="560" y="140" width="300" height="70" rx="10"/>
+            <text x="710" y="182" font-size="21" text-anchor="middle">守卫与出口：不上画布</text>
+          </g>
+          <g data-step-node="fold">
+            <rect class="nbox" x="560" y="240" width="300" height="70" rx="10"/>
+            <text x="710" y="282" font-size="21" text-anchor="middle">checkpoint → 进度点条</text>
+          </g>
+          <path data-step-node="keep" class="edge accent flow-dash" d="M 200 63 L 556 63"/>
+          <path data-step-node="keep" class="edge accent flow-dash" d="M 430 63 L 556 63"/>
+          <path data-step-node="fold" class="edge flow-dash" d="M 200 163 L 556 172"/>
+          <path data-step-node="fold" class="edge flow-dash" d="M 200 263 L 556 272"/>
+        </svg>
+      </div>
+      <div class="subcard">
+        <div data-step-panel="raw"><span class="badge solid">输入</span><h3 class="t-h3" style="margin-top:8px">几十个点，用户读不懂</h3><p class="t-body" style="margin-top:8px">守卫、出口、表达式内层调用全在图里，业务步骤被淹掉。</p></div>
+        <div data-step-panel="keep" hidden><span class="badge good">回扣约束 1</span><h3 class="t-h3" style="margin-top:8px">只认原语类型</h3><p class="t-body" style="margin-top:8px">dispatch / tool / hole 上画布。不认角色名与领域词，任何脚本同一条规则。</p></div>
+        <div data-step-panel="fold" hidden><span class="badge warn">诚实边界</span><h3 class="t-h3" style="margin-top:8px">解析不到就说解析不到</h3><p class="t-body" style="margin-top:8px">运行期决定的 role 与宽度标「运行期决定」，不编数字。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">4 / 10</div>
+</section>
+
+<!-- ========== 5 · 实现 2/3 · 真机截图 ========== -->
+<section class="slide" id="ui">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">6 / 9 · 具体实现 2/3</span></div>
+    <h2 class="t-title">四、具体实现（2/3）先图后批：<br>批准前看得见图，鼠标放上去看得懂节点</h2>
+  </header>
+  <div class="grid2">
+    <div class="figframe rv">
+      <img src="images/save-preview.png" alt="保存确认弹窗内的横向流程画布：勘察员到并行处理到综合分析员，末尾产出列">
+      <p class="figcap">真机截图 · 保存确认弹窗。横向画布 + 进度点条 + 产出列；并行宽度运行期决定，画成虚线卡。2026-12-01 本机 21000 实测。</p>
+    </div>
+    <div class="figframe rv">
+      <img src="images/hover-card.png" alt="节点 hover 信息卡：可用工具、提示词说明、outputSchema 全文、源码行号">
+      <p class="figcap">真机截图 · 节点 hover 卡。工具 chips、提示词、outputSchema、行号就地可看；解析不到的写明原因，不编内容。</p>
+    </div>
+  </div>
+  <div class="grid2 rv">
+    <div class="inset">
+      <h3 class="t-h3">回扣约束 3：先图后批</h3>
+      <p class="t-micro" style="margin-top:6px">保存确认与脚本审批门同一规矩。ask_user 选项新增 opt-in flow 字段，未声明的选项行为逐字不变（约束 2）。</p>
+    </div>
+    <div class="inset">
+      <h3 class="t-h3">真机踩坑：浮层被裁</h3>
+      <p class="t-micro" style="margin-top:6px">画布外层有多层 overflow 容器，absolute 与 fixed 都逃不掉。最终 createPortal 挂到 body，按视口空间上下翻转。</p>
+    </div>
+  </div>
+  <div class="pageno">5 / 10</div>
+</section>
+
+<!-- ========== 6 · 实现 3/3 · 三轮反馈迭代 ========== -->
+<section class="slide" id="rounds">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">6 / 9 · 具体实现 3/3</span></div>
+    <h2 class="t-title">四、具体实现（3/3）可读化：<br>三轮用户反馈，每轮都是现象 → 根因 → 修法</h2>
+  </header>
+  <div class="grid3">
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge solid">轮 1</span><h3 class="t-h3">预览看不懂</h3><span class="badge good" style="margin-left:auto">已修</span></div>
+      <p class="t-micro" style="margin-top:10px">现象：mermaid 竖排框 + 图下抄一遍文字清单。</p>
+      <p class="t-micro" style="margin-top:6px">根因：代码级 DAG 直接给用户，信息重复。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">修法：压平画布，图即全部；文字区只留必须看见的问题。</p>
+        <p class="t-micro" style="margin-top:4px">详见 <a href="#flatten">第 4 页</a>。</p>
+      </div>
+    </div>
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge solid">轮 2</span><h3 class="t-h3">右栏收不起来</h3><span class="badge good" style="margin-left:auto">已修</span></div>
+      <p class="t-micro" style="margin-top:10px">现象：点已选中节点想收起，右栏立刻弹回。</p>
+      <p class="t-micro" style="margin-top:6px">根因：自动选中 effect 把取消当「还没选」又选回去。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">修法：点选 toggle + dismissed 守卫 + 显式 ×；长正文 3 行预览可展开。</p>
+        <p class="t-micro" style="margin-top:4px">评审补一刀：渐进到达窗口，见 <a href="#verify2">第 8 页</a>。</p>
+      </div>
+    </div>
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge solid">轮 3</span><h3 class="t-h3">这些到底是啥</h3><span class="badge good" style="margin-left:auto">已修</span></div>
+      <p class="t-micro" style="margin-top:10px">现象：重复 JSON 块读不懂；统计卡「很丑很 AI」。</p>
+      <p class="t-micro" style="margin-top:6px">根因：流式与终态同文双份落盘；机制术语占第一屏。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">修法：相邻同文去重 + 「结构化结果」标签；统计收成一行摘要，审批态才展开。</p>
+        <p class="t-micro" style="margin-top:4px">回放参数展开同轮修复（无 input 回落 content）。</p>
+      </div>
+    </div>
+  </div>
+  <div class="figframe rv">
+    <img src="images/console-final.png" alt="三轮迭代后的工作流控制台：左侧画布与一行规模摘要，右侧执行过程带调用参数提示与结构化结果">
+    <p class="figcap">真机截图 · 三轮迭代后的控制台终态。规模一行摘要、工具行「调用参数」提示、JSON 渲染为结构化视图。2026-12-02 本机实测，console 零错误。</p>
+  </div>
+  <div class="pageno">6 / 10</div>
+</section>
+
+<!-- ========== 7 · 受控验证 1/2 · 两个真缺陷 ========== -->
+<section class="slide" id="verify1">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">7 / 9 · 受控验证 1/2</span></div>
+    <h2 class="t-title">五、受控验证（1/2）缺陷修复：<br>两个卡死都是「能力描述失真」，复现先行修掉</h2>
+  </header>
+  <div class="grid2">
+    <div class="card rv" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge bad">缺陷 1</span><h3 class="t-h3">保存被外委到没有工具的子 Agent</h3></div>
+      <p class="t-micro">现象：子 Agent 只有 6 个文件类工具。没有 skill_update，也没有提问通道。它翻磁盘找技能目录想自行落库，29 次调用无果，保存链卡死。</p>
+      <div class="inset">
+        <p class="t-micro">根因：两处能力描述失真。mode 描述没讲工具面边界；技能正文没说保存通道是什么。模型据此误判。</p>
+      </div>
+      <div style="margin-top:auto;padding-top:8px">
+        <p class="t-micro">修法：两处补事实陈述（非推荐）。重跑同场景，弹窗正常、落库 6,702 字符。</p>
+        <p class="t-micro" style="margin-top:4px">证据：会话 86cc59ff 轨迹 · 修复 commit 4206848b9。</p>
+      </div>
+    </div>
+    <div class="card rv" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge bad">缺陷 2</span><h3 class="t-h3">fromSkill 强制把 goal 抄两遍</h3></div>
+      <p class="t-micro">现象：args.goal 已给，仍报 Missing required parameter "goal"。模型只能顶层再抄一遍同一段目标。</p>
+      <div class="inset">
+        <p class="t-micro">根因：required 按内联形态定。script 形态的业务入参走 args，两套契约叠加成重复必填。</p>
+      </div>
+      <div style="margin-top:auto;padding-top:8px">
+        <p class="t-micro">修法：required 收窄为 mode；顶层 goal 缺省取 args.goal。内联形态行为不变。</p>
+        <p class="t-micro" style="margin-top:4px">证据：会话 dd6382ad、86cc59ff 两次复现 · commit 101859dc3。</p>
+      </div>
+    </div>
+  </div>
+  <div class="anno rv">处置纪律：先复现再动。两条都先在真机跑出红灯证据，修复后同场景重跑验证，各配源码守卫测试。</div>
+  <div class="pageno">7 / 10</div>
+</section>
+
+<!-- ========== 8 · 受控验证 2/2 · 全链路数字 ========== -->
+<section class="slide" id="verify2">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">7 / 9 · 受控验证 2/2</span></div>
+    <h2 class="t-title">五、受控验证（2/2）全链路：<br>真机跑通提取到复用，评审红灯测试先红后绿</h2>
+  </header>
+  <div class="grid4 rv">
+    <div class="subcard" style="text-align:center">
+      <div class="t-readout">109/109</div>
+      <p class="t-micro" style="margin-top:6px">前端 teams 套件<br>含评审新增 1 条 · 本地实跑</p>
+    </div>
+    <div class="subcard" style="text-align:center">
+      <div class="t-readout">122&nbsp;条</div>
+      <p class="t-micro" style="margin-top:6px">后端 4 文件全过<br>工件守卫 / DAG / ask-user</p>
+    </div>
+    <div class="subcard" style="text-align:center">
+      <div class="t-readout">6,702</div>
+      <p class="t-micro" style="margin-top:6px">字符 · 工件落库长度<br>PG 直查 workflow_spec</p>
+    </div>
+    <div class="subcard" style="text-align:center">
+      <div class="t-readout">1200/1800</div>
+      <p class="t-micro" style="margin-top:6px">8 文档夹具全量和<br>非抽样 300/450 · 复核 passed</p>
+    </div>
+  </div>
+  <div class="grid2 rv">
+    <div class="subcard" style="display:flex;flex-direction:column;gap:10px">
+      <h3 class="t-h3">评审补的机制缺口：控制台先开、成员后到</h3>
+      <p class="t-micro">工作流条目以空 agents Map 创建，成员渐进填充。一次性 effect 漏掉这个窗口，右栏空白。</p>
+      <div class="inset">
+        <p class="t-micro">处置：评审的复现测试先跑红，agentId 始终为空。按建议拆 effect 后转绿。第 109 条测试就是它。</p>
+      </div>
+    </div>
+    <div class="subcard" style="display:flex;flex-direction:column;gap:10px">
+      <h3 class="t-h3">验证口径（每个数字的来源）</h3>
+      <p class="t-micro">测试数：vitest 本地实跑输出，2026-12-01/02。落库长度：PostgreSQL 直查。全量和：夹具真值表逐行核算，q2 = q1 × 1.5。</p>
+      <div class="inset">
+        <p class="t-micro">调试夹具：初始 1 通过 3 失败，真值表随夹具留档。Agent 自主修复终态未达成——缺口见<a href="#gaps">第 9 页</a>，不当成功报。</p>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">8 / 10</div>
+</section>
+
+<!-- ========== 9 · 距离目标的差距 ========== -->
+<section class="slide" id="gaps">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">8 / 9 · 距离目标的差距</span></div>
+    <h2 class="t-title">六、距离目标的差距：<br>三个已查实的缺口还没修，全部有复现证据</h2>
+  </header>
+  <div class="flow rv">
+    <div class="node"><div class="t-h3">提取 → 生成</div><p class="t-micro">已跑通</p></div>
+    <div class="link"><span>保存</span></div>
+    <div class="node"><div class="t-h3">审查 → 落库</div><p class="t-micro">已跑通</p></div>
+    <div class="link dashed"><span>执行</span></div>
+    <div class="node" style="border-color:var(--bad)"><div class="t-h3">运行回执判定</div><p class="t-micro">缺口 01 在这里</p></div>
+    <div class="link dashed"><span>前置</span></div>
+    <div class="node" style="border-color:var(--warn)"><div class="t-h3">能力前置校验</div><p class="t-micro">缺口 02 在这里</p></div>
+  </div>
+  <div class="grid3">
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge bad">缺口 01</span><h3 class="t-h3">工具失败被当成功</h3></div>
+      <p class="t-micro" style="margin-top:10px">脚本把 bash 回执解析成空串，正则没匹配到 FAIL 就走「基线全过」分支，派发 0 个子 Agent 提前返回。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">证据：会话 a1d77f85 真机复现 · 实测。</p>
+        <p class="t-micro" style="margin-top:4px">影响：调试场景的 Agent 自主修复终态未达成。</p>
+      </div>
+    </div>
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge bad">缺口 02</span><h3 class="t-h3">无知识库会话空转</h3></div>
+      <p class="t-micro" style="margin-top:10px">KB 工具被工具层剔除，prompt 却仍要求用它们。勘察员拿 glob 盲找 7 分 33 秒，并行阶段从未到达。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">证据：会话 dd6382ad 日志明示剔除 2 个 KB 工具 · 实测。</p>
+        <p class="t-micro" style="margin-top:4px">违反能力自适应路由原则：能力缺失须优雅降级。</p>
+      </div>
+    </div>
+    <div class="subcard rv" style="display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px"><span class="badge warn">缺口 03</span><h3 class="t-h3">e2e 既有欠账</h3></div>
+      <p class="t-micro" style="margin-top:10px">控制台布局重构后部分 e2e 断言未同步。上游已修一批（cc5c31da5），剩余项待核对。</p>
+      <div style="margin-top:auto;padding-top:12px">
+        <p class="t-micro">证据：HEAD 基线对照 · 实测（非本特性引入）。</p>
+        <p class="t-micro" style="margin-top:4px">单测层已全绿；e2e 层口径待补。</p>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">9 / 10</div>
+</section>
+
+<!-- ========== 10 · 下一步突破 ========== -->
+<section class="slide" id="next">
+  <header class="rv">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px"><span class="badge solid">9 / 9 · 下一步突破</span></div>
+    <h2 class="t-title">七、下一步突破方向：<br>缺口逐条映射到动作，评审通过后合入</h2>
+  </header>
+  <div class="flow rv">
+    <div class="node"><div class="t-h3">近期工程</div><p class="t-micro">回执契约 + 前置校验</p></div>
+    <div class="link"><span>演进至</span></div>
+    <div class="node"><div class="t-h3">中期机制</div><p class="t-micro">能力自适应路由</p></div>
+    <div class="link dashed"><span>沉淀</span></div>
+    <div class="node" style="border-color:var(--accent)"><div class="t-h3">长期方向</div><p class="t-micro">任务到模式的自动路由</p></div>
+  </div>
+  <div class="card rv" style="display:flex;flex-direction:column;gap:14px">
+    <div class="inset" style="display:flex;align-items:center;gap:18px;padding:16px 24px"><span class="badge solid">01</span><div style="flex:1;min-width:0"><h3 class="t-h3">近期 · 修缺口 01：运行回执契约校验</h3><p class="t-micro">工具回执解析失败必须显式报错，不允许静默走成功分支。</p></div><span class="badge warn">近期可落</span></div>
+    <div class="inset" style="display:flex;align-items:center;gap:18px;padding:16px 24px"><span class="badge solid">02</span><div style="flex:1;min-width:0"><h3 class="t-h3">近期 · 修缺口 02：派发前能力前置校验</h3><p class="t-micro">工件依赖的工具与会话能力不匹配时，派发前诚实拒绝或降级。</p></div><span class="badge warn">近期可落</span></div>
+    <div class="inset" style="display:flex;align-items:center;gap:18px;padding:16px 24px"><span class="badge solid">03</span><div style="flex:1;min-width:0"><h3 class="t-h3">中期 · 能力自适应路由做成通用机制</h3><p class="t-micro">按当前请求模型与环境的实际能力路由，失败可恢复，不卡死。</p></div><span class="badge bad">中期攻关</span></div>
+  </div>
+  <div class="anno rv">合入状态：主体已经由 PR #4227 合入 main。收尾 PR #4230 评审意见已修复推送，等复审。资料截止 2026-12-02。</div>
+  <div class="pageno">10 / 10</div>
+</section>
+
+</div>
+</div>
+<script>
+(function () {
+  var W = 1920;
+  var stage = document.getElementById('stage');
+  var deck = document.getElementById('deck');
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fit() {
+    var s = Math.min(window.innerWidth / W, 1.3);
+    stage.style.transform = 'scale(' + s + ')';
+    stage.style.height = deck.getBoundingClientRect().height + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  fontGuard();
+
+  function fontGuard() {
+    var nameOf = function (f) { return f.family.replace(/^["']|["']$/g, ''); };
+    var check = function (faces) {
+      var missing = ['Xiaolai', 'Excalifont'].filter(function (n) {
+        return !faces.some(function (f) { return nameOf(f) === n; });
+      });
+      Promise.all(faces.map(function (f) { return f.load().catch(function () { return null; }); })).then(function () {
+        var broken = faces.filter(function (f) { return f.status === 'error'; }).map(nameOf);
+        if (!missing.length && !broken.length) return;
+        var bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9;padding:10px 16px;font:16px/1.5 system-ui,sans-serif;color:#fff;background:#a8322a';
+        bar.textContent = '字体未加载，现在显示的是系统字体。请先跑一次字体子集脚本再打开。';
+        document.body.appendChild(bar);
+      });
+    };
+    var allFaces = function () {
+      var faces = [];
+      document.fonts.forEach(function (f) { faces.push(f); });
+      return faces;
+    };
+    var poll = function (tries) {
+      var faces = allFaces();
+      if (faces.length || tries <= 0) return check(faces);
+      setTimeout(function () { poll(tries - 1); }, 100);
+    };
+    if (document.readyState === 'complete') poll(20); else window.addEventListener('load', function () { poll(20); });
+  }
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.slide').forEach(function (s) { io.observe(s); });
+  } else {
+    document.querySelectorAll('.slide').forEach(function (s) { s.classList.add('on'); });
+  }
+
+  document.querySelectorAll('.stepper').forEach(function (root) {
+    var triggers = root.querySelectorAll('[data-step-trigger]');
+    if (!triggers.length) return;
+    var nodes = root.querySelectorAll('[data-step-node]');
+    var panels = root.querySelectorAll('[data-step-panel]');
+    var playBtn = root.querySelector('[data-step-play]');
+    var timer = null;
+    var playing = !reduceMotion && root.hasAttribute('data-autoplay');
+    var delay = parseInt(root.getAttribute('data-autoplay') || '3200', 10);
+
+    function activate(stepId) {
+      triggers.forEach(function (b) {
+        var on = b.getAttribute('data-step-trigger') === stepId;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      nodes.forEach(function (n) {
+        var list = (n.getAttribute('data-step-node') || '').split(/\s+/);
+        var match = stepId === 'all' || list.indexOf(stepId) >= 0;
+        if (n.classList.contains('code-line')) {
+          n.classList.toggle('is-hi', list.indexOf(stepId) >= 0);
+        } else {
+          n.classList.toggle('is-hit', stepId !== 'all' && stepId !== 'overview' && list.indexOf(stepId) >= 0);
+          n.classList.toggle('is-dim', !match);
+        }
+      });
+      panels.forEach(function (p) {
+        p.hidden = p.getAttribute('data-step-panel') !== stepId;
+      });
+      fit();
+    }
+    function stepNext() {
+      var ids = Array.prototype.map.call(triggers, function (b) { return b.getAttribute('data-step-trigger'); });
+      var cur = root.querySelector('[data-step-trigger].is-active');
+      var idx = cur ? ids.indexOf(cur.getAttribute('data-step-trigger')) : -1;
+      activate(ids[(idx + 1) % ids.length]);
+    }
+    function syncPlayUI() {
+      if (!playBtn) return;
+      playBtn.classList.toggle('is-playing', playing);
+      playBtn.textContent = playing ? '暂停演示' : '自动演示';
+    }
+    function stopAuto() {
+      playing = false;
+      if (timer) { clearInterval(timer); timer = null; }
+      syncPlayUI();
+    }
+    function startAuto() {
+      if (reduceMotion) return;
+      if (timer) clearInterval(timer);
+      playing = true;
+      timer = setInterval(stepNext, delay);
+      syncPlayUI();
+    }
+    triggers.forEach(function (b) {
+      b.addEventListener('click', function () { stopAuto(); activate(b.getAttribute('data-step-trigger')); });
+    });
+    var nextBtn = root.querySelector('[data-step-next]');
+    if (nextBtn) nextBtn.addEventListener('click', function () { stopAuto(); stepNext(); });
+    if (playBtn) playBtn.addEventListener('click', function () { if (playing) stopAuto(); else startAuto(); });
+    var first = triggers[0].getAttribute('data-step-trigger');
+    if (first) activate(first);
+    if (playing) startAuto(); else syncPlayUI();
+  });
+})();
+</script>
+</body>
+</html>
