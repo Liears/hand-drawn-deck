@@ -21,6 +21,8 @@ description: 把技术内容做成手绘风（Excalidraw 风、羊皮纸底）�
 | `scripts/refresh_cjk_subset.py` | 每次改完 HTML 文案后跑。 |
 | `scripts/verify-deck.mjs` | 交付前跑。字符级探针，退出码可用。 |
 | `scripts/shot-deck.mjs` | 交付前跑。逐页截图，供目检。 |
+| `scripts/render_math.py` | 长推导/符号密集公式：matplotlib mathtext 渲染成 PNG，供 `.figframe blend` 嵌入。 |
+| `references/math-formulas.md` | 公式三档载体（手写文本/代码窗/mathtext 图）怎么选 + mathtext 的坑。 |
 | `references/pitfalls.md` | 环境搭不起来、探针红了、截图花了的时候查：按症状索引的故障手册。 |
 
 ## 工作流
@@ -324,6 +326,10 @@ deck 是活文档，改数字、加页比从零做更常见。这时不走草案
 
 VSCode Dark+ 的手写窗，不引高亮库：底色 `#1e1e1e` 加 mac 三圆点。token 只标六类——注释 `#6a9955`、关键字 `#569cd6`、字符串 `#ce9178`、函数名 `#dcdcaa`、类名 `#4ec9b0`、数字 `#b5cea8`。代码里的 `<` `>` `{` `}` 写成转义。每窗不超过 22 行。
 
+### 数学公式
+
+长推导、符号密集（∇ Σ 𝔼 希腊字母 上下标 分式）用 **mathtext 图**：`scripts/render_math.py` 渲染 PNG，`.figframe blend` 嵌入（白底融进纸色）。手写体与 mono 子集缺数学字形，ASCII 近似符号一多就乱；mathtext 给论文级符号且不引 CDN。短公式/恒等式保持手写体纯文本以统一手绘调性；伪代码/配置仍用代码窗。详见 `references/math-formulas.md`（raw-string 转义、CJK 豆腐、尺度与调性坑）。
+
 ### 简表与密表
 
 - **简表 `.dtable`** 只用在每格都是短语的表上。格子本身是 flex 容器，**每个格子的内容先包一层普通 `<div>`** 再放行内元素。不包的话，格里的 `<a>`、`<span>`、`<br>` 各自成为一个 flex item 横排，正文会被撕成乱列、链接浮在半空。
@@ -342,6 +348,7 @@ VSCode Dark+ 的手写窗，不引高亮库：底色 `#1e1e1e` 加 mac 三圆点
 
 **按关系选形态。** 一对多（扇出）、多对一（汇聚）、层级（树）、顺序（时间线）、循环（回环）、对比（并排）。不同的关系用不同的排法，不要把架构图画成一排等大卡。
 
+- 符号密集的长推导用 mathtext 图（`scripts/render_math.py` + `.figframe blend`），别塞代码窗凑 ASCII 数学；短公式保持手写体。
 - 线性链路用 `.flow`：节点 `.node`、连线 `.link`（加 `dashed` 表示次要或异步），箭头上的标签说明关系，不超过 8 个字。
 - 节点不超过 9 个（目标密度 ~4/10，超出说明该拆成两张图）；可按重要性分档，留白即主次；标签 1–4 个词，细节放图下。两个总是同时出现的节点合为一个，位置布局已能表达顺序时删掉多余连线。
 - **克制用强调色（`--accent`）**：同一张图里只给 **1–2 个焦点主角**上强调色（红橙/陶土橙），涂满 5 个框等于没有重点；其余保持墨色或冷灰蓝（`--alt`），虚线 = 异步或次要。
